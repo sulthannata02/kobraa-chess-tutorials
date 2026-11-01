@@ -15,7 +15,8 @@ import {
   SkipBack,
   SkipForward,
   Target,
-  ArrowRight
+  ArrowRight,
+  Info
 } from 'lucide-react';
 import ChessboardWrapper from './ChessboardWrapper';
 import { Lesson } from '@/data/lessons';
@@ -41,11 +42,14 @@ export default function LessonViewer({
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
   const [isPlayingAuto, setIsPlayingAuto] = useState(false);
+  const [customMoveAlert, setCustomMoveAlert] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState<number>(0);
   const autoPlayTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     setCurrentStepIndex(0);
     setIsPlayingAuto(false);
+    setCustomMoveAlert(null);
     const progress = getStoredProgress();
     setIsCompleted(progress.completedLessons.includes(lesson.id));
   }, [lesson.id]);
@@ -77,13 +81,37 @@ export default function LessonViewer({
   }, [isPlayingAuto, lesson.steps.length]);
 
   const currentStep = lesson.steps[currentStepIndex] || lesson.steps[0];
+  const nextStep = currentStepIndex < lesson.steps.length - 1 ? lesson.steps[currentStepIndex + 1] : null;
   const isFirstStep = currentStepIndex === 0;
   const isLastStep = currentStepIndex === lesson.steps.length - 1;
 
   function goToStep(index: number) {
     setIsPlayingAuto(false);
+    setCustomMoveAlert(null);
     playPieceMoveSound();
     setCurrentStepIndex(index);
+    setResetKey((prev) => prev + 1);
+  }
+
+  // Handle when user drags a piece directly on the chessboard in tutorial
+  function handlePieceMove({ from, to, san }: { from: string; to: string; san: string }) {
+    setIsPlayingAuto(false);
+
+    // If user made the expected next move in the tutorial
+    if (nextStep && nextStep.fromSquare && nextStep.toSquare) {
+      if (
+        from.toLowerCase() === nextStep.fromSquare.toLowerCase() &&
+        to.toLowerCase() === nextStep.toSquare.toLowerCase()
+      ) {
+        // Automatically advance the lesson step!
+        setCurrentStepIndex((prev) => prev + 1);
+        setCustomMoveAlert(null);
+        return;
+      }
+    }
+
+    // Otherwise they made a free practice move
+    setCustomMoveAlert(`Kamu melangkah ${san}. Papan diperbarui! Klik "Kembali ke Materi" untuk menyamakan langkah tutorial.`);
   }
 
   function handleCompleteLesson() {
@@ -172,10 +200,27 @@ export default function LessonViewer({
         {/* Left Column: Interactive Chessboard */}
         <div className="lg:col-span-7 flex flex-col items-center">
           <div className="w-full bg-gradient-to-b from-[#131926] to-[#0c1018] rounded-3xl p-3 sm:p-5 border border-amber-500/20 shadow-2xl">
+            {customMoveAlert && (
+              <div className="mb-3 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Info className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span className="text-[11px]">{customMoveAlert}</span>
+                </div>
+                <button
+                  onClick={() => goToStep(currentStepIndex)}
+                  className="px-2 py-0.5 rounded bg-amber-500 text-gray-950 font-semibold text-[10px] hover:bg-amber-400 shrink-0 cursor-pointer"
+                >
+                  Kembali ke Materi
+                </button>
+              </div>
+            )}
+
             <ChessboardWrapper
               fen={currentStep.fen}
               highlightSquares={activeHighlights}
               isInteractive={true}
+              onPieceMove={handlePieceMove}
+              resetKey={resetKey}
             />
 
             {/* Step Controls Toolbar */}

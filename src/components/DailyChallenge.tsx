@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Clock, Award, ArrowRight, CheckCircle2, RotateCcw, HelpCircle } from 'lucide-react';
+import { Clock, Award, ArrowRight, CheckCircle2, RotateCcw, HelpCircle, AlertCircle } from 'lucide-react';
 import ChessboardWrapper from './ChessboardWrapper';
 import { PUZZLES } from '@/data/puzzles';
 import { markPuzzleSolved } from '@/utils/storage';
@@ -12,20 +12,33 @@ export default function DailyChallenge() {
   const puzzle = PUZZLES[0]; // Back-rank mate puzzle
   const [solved, setSolved] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState<number>(0);
 
   function handleSuccess() {
     setSolved(true);
+    setErrorNotice(null);
     markPuzzleSolved(puzzle.id, puzzle.rewardXp);
     try {
       confetti({
-        particleCount: 50,
+        particleCount: 60,
         spread: 60,
         origin: { y: 0.8 },
-        colors: ['#f59e0b', '#fbbf24', '#ffffff'],
+        colors: ['#f59e0b', '#fbbf24', '#ffffff', '#10b981'],
       });
     } catch {
       // ignore
     }
+  }
+
+  function handleError(attempted: { from: string; to: string }) {
+    setErrorNotice(`Langkah dari ${attempted.from.toUpperCase()} ke ${attempted.to.toUpperCase()} belum tepat. Coba serang baris paling belakang!`);
+  }
+
+  function handleReset() {
+    setSolved(false);
+    setErrorNotice(null);
+    setResetKey((prev) => prev + 1);
   }
 
   return (
@@ -44,11 +57,28 @@ export default function DailyChallenge() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Left/Top: Chessboard preview */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center">
+            {errorNotice && (
+              <div className="w-full max-w-[480px] mb-2.5 p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-200 text-xs flex items-center justify-between gap-2 animate-pulse">
+                <div className="flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span className="text-[11px]">{errorNotice}</span>
+                </div>
+                <button
+                  onClick={() => setErrorNotice(null)}
+                  className="text-[10px] text-white hover:underline shrink-0"
+                >
+                  Tutup
+                </button>
+              </div>
+            )}
+
             <ChessboardWrapper
               fen={puzzle.fen}
-              isInteractive={!solved}
+              isInteractive={true}
               expectedMove={puzzle.solution}
               onSuccess={handleSuccess}
+              onError={handleError}
+              resetKey={resetKey}
               highlightSquares={['e1', 'e8']}
             />
           </div>
@@ -131,15 +161,13 @@ export default function DailyChallenge() {
               </div>
 
               <div className="flex items-center gap-2">
-                {solved && (
-                  <button
-                    onClick={() => setSolved(false)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Ulangi</span>
-                  </button>
-                )}
+                <button
+                  onClick={handleReset}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Ulangi</span>
+                </button>
 
                 <Link
                   href="/puzzle"

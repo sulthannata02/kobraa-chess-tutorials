@@ -18,8 +18,9 @@ interface ChessboardWrapperProps {
   highlightSquares?: string[];
   expectedMove?: { from: string; to: string; promotion?: string };
   onSuccess?: () => void;
-  onError?: () => void;
-  customStatus?: string;
+  onError?: (attemptedMove: { from: string; to: string }) => void;
+  onPieceMove?: (moveInfo: { from: string; to: string; fen: string; san: string }) => void;
+  resetKey?: number | string;
 }
 
 export default function ChessboardWrapper({
@@ -30,6 +31,8 @@ export default function ChessboardWrapper({
   expectedMove,
   onSuccess,
   onError,
+  onPieceMove,
+  resetKey,
 }: ChessboardWrapperProps) {
   const [mounted, setMounted] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,7 +44,7 @@ export default function ChessboardWrapper({
     setMounted(true);
   }, []);
 
-  // Sync with prop FEN changes
+  // Sync with prop FEN changes or resetKey
   useEffect(() => {
     setCurrentFen(fen);
     try {
@@ -49,7 +52,7 @@ export default function ChessboardWrapper({
     } catch {
       setGame(new Chess());
     }
-  }, [fen]);
+  }, [fen, resetKey]);
 
   // Responsive Board Width Calculation with ResizeObserver
   useEffect(() => {
@@ -58,7 +61,6 @@ export default function ChessboardWrapper({
     const updateWidth = () => {
       if (containerRef.current) {
         const clientWidth = containerRef.current.clientWidth;
-        // Cap max size to 500px for optimal viewing, and fit smoothly on small mobile screens
         const padding = 20;
         const calculated = Math.min(clientWidth - padding, 480);
         setBoardWidth(Math.max(calculated, 270));
@@ -87,11 +89,14 @@ export default function ChessboardWrapper({
   }): boolean {
     if (!isInteractive || !game || !targetSquare) return false;
 
+    const from = sourceSquare.toLowerCase();
+    const to = targetSquare.toLowerCase();
+
     // Check if expected move is required (e.g. in puzzle mode)
     if (expectedMove) {
       const isCorrect =
-        sourceSquare.toLowerCase() === expectedMove.from.toLowerCase() &&
-        targetSquare.toLowerCase() === expectedMove.to.toLowerCase();
+        from === expectedMove.from.toLowerCase() &&
+        to === expectedMove.to.toLowerCase();
 
       if (isCorrect) {
         try {
@@ -101,23 +106,31 @@ export default function ChessboardWrapper({
             promotion: expectedMove.promotion || 'q',
           });
           if (move) {
-            setCurrentFen(game.fen());
+            const nextFen = game.fen();
+            setCurrentFen(nextFen);
             playPieceMoveSound();
             playSuccessSound();
             onSuccess?.();
+            onPieceMove?.({
+              from: sourceSquare,
+              to: targetSquare,
+              fen: nextFen,
+              san: move.san,
+            });
             return true;
           }
         } catch {
           // fallback
         }
       } else {
+        // Wrong move attempted in puzzle mode
         playErrorSound();
-        onError?.();
+        onError?.({ from: sourceSquare, to: targetSquare });
         return false;
       }
     }
 
-    // Free interactive play mode
+    // Free interactive play or lesson mode
     try {
       const move = game.move({
         from: sourceSquare,
@@ -127,14 +140,23 @@ export default function ChessboardWrapper({
 
       if (move === null) {
         playErrorSound();
+        onError?.({ from: sourceSquare, to: targetSquare });
         return false;
       }
 
-      setCurrentFen(game.fen());
+      const nextFen = game.fen();
+      setCurrentFen(nextFen);
       playPieceMoveSound();
+      onPieceMove?.({
+        from: sourceSquare,
+        to: targetSquare,
+        fen: nextFen,
+        san: move.san,
+      });
       return true;
     } catch {
       playErrorSound();
+      onError?.({ from: sourceSquare, to: targetSquare });
       return false;
     }
   }

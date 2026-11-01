@@ -11,7 +11,8 @@ import {
   ArrowRight,
   Flame,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  AlertCircle
 } from 'lucide-react';
 import ChessboardWrapper from '@/components/ChessboardWrapper';
 import { PUZZLES, Puzzle } from '@/data/puzzles';
@@ -23,6 +24,19 @@ export default function PuzzleArenaPage() {
   const [solvedMap, setSolvedMap] = useState<Record<string, boolean>>({});
   const [showHint, setShowHint] = useState<boolean>(false);
   const [activeFilter, setActiveFilter] = useState<'all' | 'Mudah' | 'Menengah' | 'Taktik Master'>('all');
+  const [resetKey, setResetKey] = useState<number>(0);
+  
+  // Real-time UI feedback states (Mencegah UI diam / tidak bereaksi)
+  const [statusMessage, setStatusMessage] = useState<{
+    type: 'idle' | 'success' | 'error';
+    title: string;
+    description: string;
+  }>({
+    type: 'idle',
+    title: 'Giliran Kamu Melangkah',
+    description: 'Tarik bidak di papan untuk menemukan langkah taktik terbaik.',
+  });
+
   const [userProgress, setUserProgress] = useState<UserProgress>({
     completedLessons: [],
     solvedPuzzles: [],
@@ -64,19 +78,66 @@ export default function PuzzleArenaPage() {
   const prevPuzzle = currentIndex > 0 ? filteredPuzzles[currentIndex - 1] : null;
   const nextPuzzle = currentIndex < filteredPuzzles.length - 1 ? filteredPuzzles[currentIndex + 1] : null;
 
+  // Reset status when switching puzzle
+  function switchPuzzle(puzzleId: string) {
+    setSelectedPuzzleId(puzzleId);
+    setShowHint(false);
+    setResetKey((prev) => prev + 1);
+    
+    if (solvedMap[puzzleId]) {
+      setStatusMessage({
+        type: 'success',
+        title: 'Puzzle Ini Sudah Pernah Kamu Pecahkan!',
+        description: 'Bagus sekali! Kamu bisa memecahkannya lagi atau lanjut ke puzzle berikutnya.',
+      });
+    } else {
+      setStatusMessage({
+        type: 'idle',
+        title: 'Giliran Kamu Melangkah',
+        description: 'Tarik bidak di papan untuk menemukan langkah taktik terbaik.',
+      });
+    }
+  }
+
   function handleSuccess() {
     setSolvedMap((prev) => ({ ...prev, [activePuzzle.id]: true }));
     markPuzzleSolved(activePuzzle.id, activePuzzle.rewardXp);
+    
+    // Update live UI state instantly!
+    setStatusMessage({
+      type: 'success',
+      title: 'Luar Biasa! Jawaban Tepat (+25 XP)',
+      description: activePuzzle.explanation,
+    });
+
     try {
       confetti({
-        particleCount: 60,
-        spread: 60,
+        particleCount: 70,
+        spread: 70,
         origin: { y: 0.7 },
-        colors: ['#f59e0b', '#fbbf24', '#ffffff'],
+        colors: ['#f59e0b', '#fbbf24', '#ffffff', '#10b981'],
       });
     } catch {
       // ignore
     }
+  }
+
+  function handleError(attemptedMove: { from: string; to: string }) {
+    // Show clear error feedback in the UI instantly!
+    setStatusMessage({
+      type: 'error',
+      title: `Langkah Kurang Tepat (${attemptedMove.from.toUpperCase()} ke ${attemptedMove.to.toUpperCase()})`,
+      description: 'Langkah ini belum menciptakan skakmat atau garpu kemenangan. Bidak dikembalikan ke posisi awal. Coba cari petak lain atau buka petunjuk!',
+    });
+  }
+
+  function handleReset() {
+    setResetKey((prev) => prev + 1);
+    setStatusMessage({
+      type: 'idle',
+      title: 'Posisi Direset',
+      description: 'Silakan coba lagi langkah terbaikmu!',
+    });
   }
 
   return (
@@ -126,12 +187,41 @@ export default function PuzzleArenaPage() {
         {/* Left Column: Interactive Chessboard */}
         <div className="lg:col-span-7 flex flex-col items-center">
           <div className="w-full bg-gradient-to-b from-[#131926] to-[#0c1018] rounded-3xl p-3 sm:p-5 border border-amber-500/25 shadow-2xl">
+            {/* Live Feedback Toast Banner Directly on Top of Board */}
+            <div className={`mb-3 p-3 rounded-xl border transition-all text-xs flex items-center justify-between gap-2 ${
+              statusMessage.type === 'success'
+                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200'
+                : statusMessage.type === 'error'
+                ? 'bg-rose-500/20 border-rose-500/40 text-rose-200 animate-pulse'
+                : 'bg-white/[0.04] border-white/[0.08] text-gray-300'
+            }`}>
+              <div className="flex items-center gap-2">
+                {statusMessage.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                {statusMessage.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />}
+                {statusMessage.type === 'idle' && <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />}
+                <div>
+                  <span className="font-bold block">{statusMessage.title}</span>
+                  <span className="text-[11px] opacity-90">{statusMessage.description}</span>
+                </div>
+              </div>
+
+              {statusMessage.type === 'error' && (
+                <button
+                  onClick={handleReset}
+                  className="px-2 py-1 rounded bg-rose-500/30 text-[11px] text-white hover:bg-rose-500/50 shrink-0 font-medium cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+
             <ChessboardWrapper
-              key={activePuzzle.id + (isSolved ? '-solved' : '-active')}
               fen={activePuzzle.fen}
-              isInteractive={!isSolved}
+              isInteractive={true}
               expectedMove={activePuzzle.solution}
               onSuccess={handleSuccess}
+              onError={handleError}
+              resetKey={resetKey}
             />
 
             {/* Puzzle Navigation Controls */}
@@ -140,8 +230,7 @@ export default function PuzzleArenaPage() {
                 disabled={!prevPuzzle}
                 onClick={() => {
                   if (prevPuzzle) {
-                    setSelectedPuzzleId(prevPuzzle.id);
-                    setShowHint(false);
+                    switchPuzzle(prevPuzzle.id);
                   }
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-800 text-xs font-medium text-white hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
@@ -158,8 +247,7 @@ export default function PuzzleArenaPage() {
                 disabled={!nextPuzzle}
                 onClick={() => {
                   if (nextPuzzle) {
-                    setSelectedPuzzleId(nextPuzzle.id);
-                    setShowHint(false);
+                    switchPuzzle(nextPuzzle.id);
                   }
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-gray-950 font-bold text-xs hover:bg-amber-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
@@ -189,31 +277,51 @@ export default function PuzzleArenaPage() {
             </h3>
 
             <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-              Giliran <span className="text-white font-semibold capitalize">{activePuzzle.playerColor === 'white' ? 'Putih' : 'Hitam'}</span> melangkah. Carilah langkah kemenangan mutlak atau taktik terbaik!
+              Giliran <span className="text-white font-semibold capitalize">{activePuzzle.playerColor === 'white' ? 'Putih' : 'Hitam'}</span> melangkah. Tarik bidak di papan untuk menyerang!
             </p>
 
-            {/* Solved Status or Hint */}
-            {isSolved ? (
+            {/* Solved Status or Hint Accordion */}
+            {statusMessage.type === 'success' ? (
               <div className="mt-5 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs sm:text-sm animate-in fade-in">
                 <div className="flex items-center gap-2 font-bold text-white mb-1">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                  <span>Hebat! Kamu Berhasil Menemukan Langkahnya!</span>
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <span>Hebat! Langkah Kemenangan Ditemukan!</span>
                 </div>
-                <p className="text-emerald-200/90 leading-relaxed">{activePuzzle.explanation}</p>
+                <p className="text-emerald-200/90 leading-relaxed mt-1">{activePuzzle.explanation}</p>
+
+                {nextPuzzle && (
+                  <button
+                    onClick={() => switchPuzzle(nextPuzzle.id)}
+                    className="mt-4 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-gray-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 hover:from-amber-300 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Lanjut ke Puzzle Berikutnya</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="mt-5 pt-4 border-t border-white/[0.06]">
-                <button
-                  onClick={() => setShowHint(!showHint)}
-                  className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 font-medium transition-colors cursor-pointer"
-                >
-                  <HelpCircle className="w-4 h-4" />
-                  <span>{showHint ? 'Tutup Petunjuk' : 'Bingung? Buka Petunjuk'}</span>
-                </button>
+              <div className="mt-5 pt-4 border-t border-white/[0.06] space-y-3">
+                <div className="flex items-center justify-between">
+                  <button
+                    onClick={() => setShowHint(!showHint)}
+                    className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 font-medium transition-colors cursor-pointer"
+                  >
+                    <HelpCircle className="w-4 h-4" />
+                    <span>{showHint ? 'Tutup Petunjuk' : 'Bingung? Buka Petunjuk'}</span>
+                  </button>
+
+                  <button
+                    onClick={handleReset}
+                    className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Mulai Ulang Posisi</span>
+                  </button>
+                </div>
 
                 {showHint && (
-                  <div className="mt-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 leading-relaxed animate-in fade-in">
-                    💡 {activePuzzle.hint}
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 leading-relaxed animate-in fade-in">
+                    💡 <strong>Petunjuk:</strong> {activePuzzle.hint}
                   </div>
                 )}
               </div>
@@ -233,10 +341,7 @@ export default function PuzzleArenaPage() {
                 return (
                   <button
                     key={p.id}
-                    onClick={() => {
-                      setSelectedPuzzleId(p.id);
-                      setShowHint(false);
-                    }}
+                    onClick={() => switchPuzzle(p.id)}
                     className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
