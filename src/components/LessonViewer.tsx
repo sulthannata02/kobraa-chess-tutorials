@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { 
   ChevronLeft, 
@@ -10,12 +10,17 @@ import {
   Sparkles, 
   BookOpen, 
   Award,
-  ArrowRight,
-  Flame
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Target,
+  ArrowRight
 } from 'lucide-react';
 import ChessboardWrapper from './ChessboardWrapper';
 import { Lesson } from '@/data/lessons';
 import { markLessonCompleted, getStoredProgress } from '@/utils/storage';
+import { playPieceMoveSound, playSuccessSound } from '@/utils/sound';
 import confetti from 'canvas-confetti';
 
 interface LessonViewerProps {
@@ -35,20 +40,56 @@ export default function LessonViewer({
 }: LessonViewerProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [isPlayingAuto, setIsPlayingAuto] = useState(false);
+  const autoPlayTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     setCurrentStepIndex(0);
+    setIsPlayingAuto(false);
     const progress = getStoredProgress();
     setIsCompleted(progress.completedLessons.includes(lesson.id));
   }, [lesson.id]);
+
+  // Handle Auto Play
+  useEffect(() => {
+    if (isPlayingAuto) {
+      autoPlayTimerRef.current = setInterval(() => {
+        setCurrentStepIndex((prev) => {
+          if (prev >= lesson.steps.length - 1) {
+            setIsPlayingAuto(false);
+            return prev;
+          }
+          playPieceMoveSound();
+          return prev + 1;
+        });
+      }, 2600);
+    } else {
+      if (autoPlayTimerRef.current) {
+        clearInterval(autoPlayTimerRef.current);
+      }
+    }
+
+    return () => {
+      if (autoPlayTimerRef.current) {
+        clearInterval(autoPlayTimerRef.current);
+      }
+    };
+  }, [isPlayingAuto, lesson.steps.length]);
 
   const currentStep = lesson.steps[currentStepIndex] || lesson.steps[0];
   const isFirstStep = currentStepIndex === 0;
   const isLastStep = currentStepIndex === lesson.steps.length - 1;
 
+  function goToStep(index: number) {
+    setIsPlayingAuto(false);
+    playPieceMoveSound();
+    setCurrentStepIndex(index);
+  }
+
   function handleCompleteLesson() {
     setIsCompleted(true);
     markLessonCompleted(lesson.id);
+    playSuccessSound();
     try {
       confetti({
         particleCount: 70,
@@ -61,10 +102,17 @@ export default function LessonViewer({
     }
   }
 
+  // Squares to highlight on the board
+  const activeHighlights = [
+    ...(currentStep.highlightSquares || []),
+    ...(currentStep.fromSquare ? [currentStep.fromSquare] : []),
+    ...(currentStep.toSquare ? [currentStep.toSquare] : []),
+  ];
+
   return (
     <div className="w-full max-w-6xl mx-auto pb-16">
       {/* Top Breadcrumb & Navigation */}
-      <div className="flex items-center justify-between py-4 border-b border-amber-500/10 mb-6">
+      <div className="flex items-center justify-between py-3.5 border-b border-amber-500/10 mb-6">
         <Link
           href={backHref}
           className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-gray-400 hover:text-amber-300 transition-colors"
@@ -92,9 +140,31 @@ export default function LessonViewer({
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-white">
           {lesson.title}
         </h1>
-        <p className="text-sm sm:text-base text-gray-300 mt-2">
+        <p className="text-xs sm:text-sm text-gray-300 mt-2 max-w-2xl leading-relaxed">
           {lesson.subtitle}
         </p>
+      </div>
+
+      {/* INTERACTIVE MOVE TAPE (Timeline Notasi Langkah Demi Langkah) */}
+      <div className="w-full mb-6 overflow-x-auto pb-2 scrollbar-thin">
+        <div className="flex items-center gap-1.5 min-w-max p-1 bg-[#0b0f18] rounded-xl border border-amber-500/15">
+          {lesson.steps.map((step, idx) => {
+            const isCurrent = idx === currentStepIndex;
+            return (
+              <button
+                key={idx}
+                onClick={() => goToStep(idx)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                  isCurrent
+                    ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-gray-950 font-bold shadow-md shadow-amber-500/20 scale-105'
+                    : 'text-gray-400 hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                <span>{step.moveNumber}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Main Interactive Grid */}
@@ -104,77 +174,108 @@ export default function LessonViewer({
           <div className="w-full bg-gradient-to-b from-[#131926] to-[#0c1018] rounded-3xl p-3 sm:p-5 border border-amber-500/20 shadow-2xl">
             <ChessboardWrapper
               fen={currentStep.fen}
-              highlightSquares={currentStep.highlightSquares || []}
+              highlightSquares={activeHighlights}
               isInteractive={true}
             />
 
             {/* Step Controls Toolbar */}
-            <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between px-2">
+            <div className="mt-4 pt-3.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3 px-2">
+              {/* Reset to Start */}
               <button
-                onClick={() => setCurrentStepIndex(0)}
-                className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
-                title="Mulai Ulang dari Langkah Awal"
+                onClick={() => goToStep(0)}
+                disabled={isFirstStep}
+                className="flex items-center gap-1 text-xs text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Mulai dari Posisi Awal"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Ulang Langkah</span>
+                <SkipBack className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Awal</span>
               </button>
 
-              {/* Step indicator indicator dots */}
-              <div className="flex items-center gap-1.5">
-                {lesson.steps.map((_, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setCurrentStepIndex(idx)}
-                    className={`h-2 rounded-full transition-all cursor-pointer ${
-                      idx === currentStepIndex
-                        ? 'w-6 bg-amber-400'
-                        : 'w-2 bg-gray-700 hover:bg-gray-500'
-                    }`}
-                    aria-label={`Ke langkah ${idx + 1}`}
-                  />
-                ))}
-              </div>
-
-              {/* Prev / Next buttons */}
+              {/* Prev / Play-Pause / Next Buttons */}
               <div className="flex items-center gap-2">
                 <button
                   disabled={isFirstStep}
-                  onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
-                  className="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  onClick={() => goToStep(currentStepIndex - 1)}
+                  className="p-2 sm:px-3 sm:py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center gap-1 text-xs"
                   aria-label="Langkah sebelumnya"
                 >
                   <ChevronLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline">Mundur</span>
                 </button>
+
+                {/* Auto Play / Pause Toggle */}
+                <button
+                  onClick={() => setIsPlayingAuto(!isPlayingAuto)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    isPlayingAuto
+                      ? 'bg-amber-400 text-gray-950 shadow-md shadow-amber-500/25 animate-pulse'
+                      : 'bg-white/[0.06] text-amber-300 hover:bg-white/[0.12] border border-amber-500/30'
+                  }`}
+                >
+                  {isPlayingAuto ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" />
+                      <span>Jeda</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5 fill-amber-400" />
+                      <span>Putar Otomatis</span>
+                    </>
+                  )}
+                </button>
+
                 <button
                   disabled={isLastStep}
-                  onClick={() => setCurrentStepIndex((prev) => Math.min(lesson.steps.length - 1, prev + 1))}
-                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1 cursor-pointer"
+                  onClick={() => goToStep(currentStepIndex + 1)}
+                  className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-gray-950 font-bold text-xs disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1 shadow-md shadow-amber-500/20 cursor-pointer"
                   aria-label="Langkah selanjutnya"
                 >
-                  <span>Lanjut</span>
+                  <span>Maju</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
+
+              {/* Skip to End */}
+              <button
+                onClick={() => goToStep(lesson.steps.length - 1)}
+                disabled={isLastStep}
+                className="flex items-center gap-1 text-xs text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Langsung ke Langkah Terakhir"
+              >
+                <span className="hidden sm:inline">Akhir</span>
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Step Explanation & Pro Tips */}
-        <div className="lg:col-span-5 flex flex-col gap-5">
+        {/* Right Column: Move Details & Tactical Purpose */}
+        <div className="lg:col-span-5 flex flex-col gap-4">
           {/* Active Step Card */}
           <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-br from-[#141b2a] to-[#0d121c] border border-amber-500/25 shadow-xl">
+            {/* Header: Move Number & Step Index */}
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] uppercase tracking-wider font-bold text-amber-400 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-400/20">
                 Langkah {currentStepIndex + 1} dari {lesson.steps.length}
               </span>
-              {currentStep.moveNotation && (
-                <span className="font-mono text-xs font-bold text-amber-300 bg-black/40 px-2 py-0.5 rounded border border-amber-500/30">
-                  {currentStep.moveNotation}
-                </span>
-              )}
+
+              <span className="font-mono text-sm font-extrabold text-amber-300 bg-black/50 px-3 py-1 rounded-lg border border-amber-500/30">
+                {currentStep.moveNumber}
+              </span>
             </div>
 
-            <h3 className="text-lg font-serif font-bold text-white mb-2">
+            {/* Bidak yang bergerak secara gamblang */}
+            <div className="my-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">
+                Bidak yang Melangkah:
+              </span>
+              <p className="text-sm font-semibold text-white mt-0.5">
+                ♟️ {currentStep.pieceMoved}
+              </p>
+            </div>
+
+            <h3 className="text-base sm:text-lg font-serif font-bold text-white mb-2">
               {currentStep.title}
             </h3>
 
@@ -182,13 +283,28 @@ export default function LessonViewer({
               {currentStep.explanation}
             </p>
 
+            {/* Tujuan Taktis / Strategis */}
+            {currentStep.tacticalPurpose && (
+              <div className="mt-4 pt-3 border-t border-white/[0.08] flex items-start gap-2">
+                <Target className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-400 block">
+                    Tujuan Taktis &amp; Strategi:
+                  </span>
+                  <p className="text-xs text-emerald-200/90 mt-0.5">
+                    {currentStep.tacticalPurpose}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Quick Next Step Helper */}
             {!isLastStep ? (
               <button
-                onClick={() => setCurrentStepIndex((prev) => prev + 1)}
+                onClick={() => goToStep(currentStepIndex + 1)}
                 className="mt-5 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-gray-950 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer"
               >
-                <span>Lihat Penjelasan Langkah Selanjutnya</span>
+                <span>Langkah Selanjutnya</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
@@ -204,12 +320,12 @@ export default function LessonViewer({
                 {isCompleted ? (
                   <>
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>Bab Telah Selesai Dipelajari (+50 XP)</span>
+                    <span>Variasi Ini Selesai Dipelajari (+50 XP)</span>
                   </>
                 ) : (
                   <>
                     <Award className="w-4 h-4" />
-                    <span>Tandai Bab Selesai (+50 XP)</span>
+                    <span>Tandai Selesai Dipelajari (+50 XP)</span>
                   </>
                 )}
               </button>
@@ -223,7 +339,7 @@ export default function LessonViewer({
                 <Sparkles className="w-4 h-4 text-amber-400" />
                 <span>Tips Dari Grandmaster</span>
               </div>
-              <ul className="space-y-2 text-xs sm:text-sm text-gray-300">
+              <ul className="space-y-2 text-xs text-gray-300">
                 {lesson.proTips.map((tip, idx) => (
                   <li key={idx} className="flex items-start gap-2">
                     <span className="text-amber-400 font-bold">•</span>
