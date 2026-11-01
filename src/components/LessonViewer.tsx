@@ -1,0 +1,277 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { 
+  ChevronLeft, 
+  ChevronRight, 
+  RotateCcw, 
+  CheckCircle2, 
+  Sparkles, 
+  BookOpen, 
+  Award,
+  ArrowRight,
+  Flame
+} from 'lucide-react';
+import ChessboardWrapper from './ChessboardWrapper';
+import { Lesson } from '@/data/lessons';
+import { markLessonCompleted, getStoredProgress } from '@/utils/storage';
+import confetti from 'canvas-confetti';
+
+interface LessonViewerProps {
+  lesson: Lesson;
+  prevLesson?: Lesson;
+  nextLesson?: Lesson;
+  backHref: string;
+  backLabel: string;
+}
+
+export default function LessonViewer({
+  lesson,
+  prevLesson,
+  nextLesson,
+  backHref,
+  backLabel,
+}: LessonViewerProps) {
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [isCompleted, setIsCompleted] = useState(false);
+
+  useEffect(() => {
+    setCurrentStepIndex(0);
+    const progress = getStoredProgress();
+    setIsCompleted(progress.completedLessons.includes(lesson.id));
+  }, [lesson.id]);
+
+  const currentStep = lesson.steps[currentStepIndex] || lesson.steps[0];
+  const isFirstStep = currentStepIndex === 0;
+  const isLastStep = currentStepIndex === lesson.steps.length - 1;
+
+  function handleCompleteLesson() {
+    setIsCompleted(true);
+    markLessonCompleted(lesson.id);
+    try {
+      confetti({
+        particleCount: 70,
+        spread: 70,
+        origin: { y: 0.7 },
+        colors: ['#f59e0b', '#fbbf24', '#ffffff'],
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  return (
+    <div className="w-full max-w-6xl mx-auto pb-16">
+      {/* Top Breadcrumb & Navigation */}
+      <div className="flex items-center justify-between py-4 border-b border-amber-500/10 mb-6">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-gray-400 hover:text-amber-300 transition-colors"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          <span>Kembali ke {backLabel}</span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full font-medium">
+            {lesson.difficulty}
+          </span>
+          <span className="text-[11px] text-gray-400 hidden sm:inline">
+            ⏱ {lesson.duration}
+          </span>
+        </div>
+      </div>
+
+      {/* Lesson Title Header */}
+      <div className="mb-6">
+        <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 mb-1">
+          <BookOpen className="w-3.5 h-3.5" />
+          <span className="uppercase tracking-widest">{lesson.category}</span>
+        </div>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-white">
+          {lesson.title}
+        </h1>
+        <p className="text-sm sm:text-base text-gray-300 mt-2">
+          {lesson.subtitle}
+        </p>
+      </div>
+
+      {/* Main Interactive Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left Column: Interactive Chessboard */}
+        <div className="lg:col-span-7 flex flex-col items-center">
+          <div className="w-full bg-gradient-to-b from-[#131926] to-[#0c1018] rounded-3xl p-3 sm:p-5 border border-amber-500/20 shadow-2xl">
+            <ChessboardWrapper
+              fen={currentStep.fen}
+              highlightSquares={currentStep.highlightSquares || []}
+              isInteractive={true}
+            />
+
+            {/* Step Controls Toolbar */}
+            <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between px-2">
+              <button
+                onClick={() => setCurrentStepIndex(0)}
+                className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
+                title="Mulai Ulang dari Langkah Awal"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Ulang Langkah</span>
+              </button>
+
+              {/* Step indicator indicator dots */}
+              <div className="flex items-center gap-1.5">
+                {lesson.steps.map((_, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setCurrentStepIndex(idx)}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      idx === currentStepIndex
+                        ? 'w-6 bg-amber-400'
+                        : 'w-2 bg-gray-700 hover:bg-gray-500'
+                    }`}
+                    aria-label={`Ke langkah ${idx + 1}`}
+                  />
+                ))}
+              </div>
+
+              {/* Prev / Next buttons */}
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={isFirstStep}
+                  onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+                  className="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  aria-label="Langkah sebelumnya"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  disabled={isLastStep}
+                  onClick={() => setCurrentStepIndex((prev) => Math.min(lesson.steps.length - 1, prev + 1))}
+                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1 cursor-pointer"
+                  aria-label="Langkah selanjutnya"
+                >
+                  <span>Lanjut</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Step Explanation & Pro Tips */}
+        <div className="lg:col-span-5 flex flex-col gap-5">
+          {/* Active Step Card */}
+          <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-br from-[#141b2a] to-[#0d121c] border border-amber-500/25 shadow-xl">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-amber-400 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-400/20">
+                Langkah {currentStepIndex + 1} dari {lesson.steps.length}
+              </span>
+              {currentStep.moveNotation && (
+                <span className="font-mono text-xs font-bold text-amber-300 bg-black/40 px-2 py-0.5 rounded border border-amber-500/30">
+                  {currentStep.moveNotation}
+                </span>
+              )}
+            </div>
+
+            <h3 className="text-lg font-serif font-bold text-white mb-2">
+              {currentStep.title}
+            </h3>
+
+            <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
+              {currentStep.explanation}
+            </p>
+
+            {/* Quick Next Step Helper */}
+            {!isLastStep ? (
+              <button
+                onClick={() => setCurrentStepIndex((prev) => prev + 1)}
+                className="mt-5 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-gray-950 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer"
+              >
+                <span>Lihat Penjelasan Langkah Selanjutnya</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                onClick={handleCompleteLesson}
+                disabled={isCompleted}
+                className={`mt-5 w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  isCompleted
+                    ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300'
+                    : 'bg-gradient-to-r from-amber-400 to-amber-500 text-gray-950 shadow-lg shadow-amber-500/25 hover:from-amber-300'
+                }`}
+              >
+                {isCompleted ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>Bab Telah Selesai Dipelajari (+50 XP)</span>
+                  </>
+                ) : (
+                  <>
+                    <Award className="w-4 h-4" />
+                    <span>Tandai Bab Selesai (+50 XP)</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Pro Tips Box */}
+          {lesson.proTips && lesson.proTips.length > 0 && (
+            <div className="rounded-2xl p-5 bg-[#0f1422] border border-amber-500/15">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider mb-2.5">
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                <span>Tips Dari Grandmaster</span>
+              </div>
+              <ul className="space-y-2 text-xs sm:text-sm text-gray-300">
+                {lesson.proTips.map((tip, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-amber-400 font-bold">•</span>
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Next / Prev Lesson Navigation */}
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            {prevLesson ? (
+              <Link
+                href={`/${prevLesson.category}/${prevLesson.slug}`}
+                className="p-3 rounded-xl bg-gray-900/80 hover:bg-gray-800 border border-white/[0.06] text-left transition-all"
+              >
+                <span className="text-[10px] text-gray-400 block">Sebelumnya</span>
+                <span className="text-xs font-semibold text-white truncate block">
+                  {prevLesson.title}
+                </span>
+              </Link>
+            ) : <div />}
+
+            {nextLesson ? (
+              <Link
+                href={`/${nextLesson.category}/${nextLesson.slug}`}
+                className="p-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-right transition-all group"
+              >
+                <span className="text-[10px] text-amber-400 block">Selanjutnya</span>
+                <span className="text-xs font-semibold text-white group-hover:text-amber-300 truncate block">
+                  {nextLesson.title} ➔
+                </span>
+              </Link>
+            ) : (
+              <Link
+                href="/puzzle"
+                className="p-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-right transition-all group"
+              >
+                <span className="text-[10px] text-amber-400 block">Tantangan</span>
+                <span className="text-xs font-semibold text-white group-hover:text-amber-300 truncate block">
+                  Uji di Puzzle ➔
+                </span>
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

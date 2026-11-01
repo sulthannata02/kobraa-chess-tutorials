@@ -1,69 +1,142 @@
-import Image from "next/image";
+import React from 'react';
+import Link from 'next/link';
+import { 
+  Sword, 
+  Sparkles, 
+  ArrowRight, 
+  Flame, 
+  ShieldCheck, 
+  Zap, 
+  BookOpen
+} from 'lucide-react';
+import HeroBanner from '@/components/HeroBanner';
+import FastTrackCards from '@/components/FastTrackCards';
+import QuoteSection from '@/components/QuoteSection';
+import ProgressStats from '@/components/ProgressStats';
+import DailyChallenge from '@/components/DailyChallenge';
+import Footer from '@/components/Footer';
+import { LESSONS } from '@/data/lessons';
 
 export default function Home() {
+  const openingLessons = LESSONS.filter((l) => l.category === 'openings');
+  const basicLessons = LESSONS.filter((l) => l.category === 'basics');
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="flex flex-col gap-8">
+      {/* 1. HERO BANNER */}
+      <HeroBanner />
+
+      {/* 2. DUAL FAST-TRACK CARDS (NOL VS PEMBUKAAN) */}
+      <FastTrackCards />
+
+      {/* 3. QUOTE CAROUSEL (KASPAROV STYLE) */}
+      <QuoteSection />
+
+      {/* 4. USER PROGRESS STATS (4-CARD GRID) */}
+      <ProgressStats />
+
+      {/* 5. TODAY'S CHALLENGE (INTERACTIVE BOARD) */}
+      <DailyChallenge />
+
+      {/* 6. POPULAR OPENINGS PREVIEW */}
+      <section className="w-full">
+        <div className="flex items-center justify-between mb-4 px-1">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <Sword className="w-3.5 h-3.5" />
+              Kuasai Pembukaan Populer
+            </span>
+            <h3 className="text-xl sm:text-2xl font-serif font-bold text-white mt-0.5">
+              Senjata Pembuka Para Master
+            </h3>
+          </div>
+          <Link
+            href="/pembukaan"
+            className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1 transition-colors"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <span>Semua Opening</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
-      </main>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {openingLessons.slice(0, 3).map((opening) => (
+            <Link
+              key={opening.id}
+              href={`/pembukaan/${opening.slug}`}
+              className="group p-5 rounded-2xl bg-gradient-to-b from-[#121724] to-[#0c0f17] border border-amber-500/15 hover:border-amber-400/40 transition-all duration-300 shadow-lg hover:shadow-xl hover:shadow-amber-500/10 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-400/20">
+                    {opening.difficulty}
+                  </span>
+                  <span className="text-[11px] text-gray-400">⏱ {opening.duration}</span>
+                </div>
+                <h4 className="text-base font-serif font-bold text-white group-hover:text-amber-300 transition-colors">
+                  {opening.title}
+                </h4>
+                <p className="text-xs text-gray-300 mt-2 line-clamp-2 leading-relaxed">
+                  {opening.summary}
+                </p>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-semibold text-amber-400">
+                <span>Pelajari Langkah & Trik</span>
+                <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 7. BASICS CURRICULUM PREVIEW */}
+      <section className="w-full">
+        <div className="flex items-center justify-between mb-4 px-1">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" />
+              Materi Dari Nol
+            </span>
+            <h3 className="text-xl sm:text-2xl font-serif font-bold text-white mt-0.5">
+              Dasar & Aturan Catur
+            </h3>
+          </div>
+          <Link
+            href="/dasar"
+            className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1 transition-colors"
+          >
+            <span>Semua Dasar</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {basicLessons.slice(0, 4).map((basic, idx) => (
+            <Link
+              key={basic.id}
+              href={`/dasar/${basic.slug}`}
+              className="p-4 rounded-2xl bg-[#0f1422] border border-amber-500/15 hover:border-amber-400/40 transition-all group"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-mono font-bold text-amber-400/80">
+                  MODUL 0{idx + 1}
+                </span>
+                <span className="text-[10px] text-gray-400">{basic.duration}</span>
+              </div>
+              <h4 className="text-sm font-semibold text-white group-hover:text-amber-300 transition-colors line-clamp-1">
+                {basic.title}
+              </h4>
+              <p className="text-[11px] text-gray-300 mt-1 line-clamp-2">
+                {basic.summary}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 8. FOOTER WITH LAUREL WREATH */}
+      <Footer />
     </div>
   );
 }
