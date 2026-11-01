@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { 
   Home, 
@@ -32,8 +33,15 @@ export default function Sidebar() {
         {/* Brand Header */}
         <div className="h-20 flex items-center justify-center lg:justify-start lg:px-6 border-b border-amber-500/10">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
-              <Crown className="w-5 h-5 text-gray-950 stroke-[2.5]" />
+            <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#101420] border border-amber-500/30 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform p-0.5">
+              <Image
+                src="/logo.png"
+                alt="Kobraa Chess"
+                width={40}
+                height={40}
+                className="object-contain w-full h-full rounded-lg"
+                priority
+              />
             </div>
             <div className="hidden lg:flex flex-col">
               <span className="font-serif font-bold text-lg tracking-wide text-white group-hover:text-amber-400 transition-colors">

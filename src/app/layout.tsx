@@ -19,6 +19,10 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Kobraa Chess — Kuasai Papan Catur dari Nol Sampai Taktik",
   description: "Platform tutorial catur interaktif modern. Belajar dari nol hingga kuasai pembukaan dan taktik mematikan tanpa ribet.",
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({

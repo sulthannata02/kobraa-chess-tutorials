@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Bell, Crown, Flame, Award, BookOpen } from 'lucide-react';
 import { getStoredProgress, UserProgress } from '@/utils/storage';
 
@@ -30,11 +31,18 @@ export default function Navbar() {
     <header className="sticky top-0 z-30 w-full bg-[#07090e]/80 backdrop-blur-md border-b border-amber-500/10 px-4 sm:px-8 py-3.5 flex items-center justify-between">
       {/* Greeting and Tagline */}
       <div className="flex items-center gap-3">
-        <div className="md:hidden flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center">
-            <Crown className="w-4 h-4 text-gray-950 stroke-[2.5]" />
+        <Link href="/" className="md:hidden flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl overflow-hidden bg-[#101420] border border-amber-500/30 flex items-center justify-center shadow-md p-0.5">
+            <Image
+              src="/logo.png"
+              alt="Kobraa Chess"
+              width={36}
+              height={36}
+              className="object-contain w-full h-full rounded-lg"
+              priority
+            />
           </div>
-        </div>
+        </Link>
 
         <div>
           <div className="flex items-center gap-2">

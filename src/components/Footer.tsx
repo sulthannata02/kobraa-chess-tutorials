@@ -1,10 +1,24 @@
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Crown } from 'lucide-react';
 
 export default function Footer() {
   return (
     <footer className="w-full mt-16 pb-24 md:pb-12 pt-8 border-t border-amber-500/10 text-center">
+      {/* Brand Logo in Footer */}
+      <div className="flex justify-center mb-4">
+        <div className="w-12 h-12 rounded-2xl overflow-hidden bg-[#101420] border border-amber-500/30 flex items-center justify-center p-1 shadow-lg shadow-amber-500/10 hover:scale-105 transition-transform">
+          <Image
+            src="/logo.png"
+            alt="Kobraa Chess Logo"
+            width={48}
+            height={48}
+            className="object-contain w-full h-full rounded-xl"
+          />
+        </div>
+      </div>
+
       {/* Golden Laurel Wreath Quote (Matching Reference Image) */}
       <div className="flex flex-col items-center justify-center mb-6">
         <div className="flex items-center gap-3 text-amber-400/80">

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowRight, Compass, Sparkles } from 'lucide-react';
 
 export default function HeroBanner() {
@@ -14,8 +15,16 @@ export default function HeroBanner() {
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Left Column: Text & Hero CTAs */}
         <div className="lg:col-span-7 flex flex-col justify-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 w-fit mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 w-fit mb-4">
+            <div className="w-5 h-5 rounded-full overflow-hidden bg-black/40 border border-amber-500/30 flex items-center justify-center p-0.5 shrink-0">
+              <Image
+                src="/logo.png"
+                alt="Logo"
+                width={20}
+                height={20}
+                className="object-contain w-full h-full"
+              />
+            </div>
             <span className="text-xs font-semibold text-amber-300 tracking-wide uppercase">
               Web Edukasi Catur Modern • 100% Gratis
             </span>
