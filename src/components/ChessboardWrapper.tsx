@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { Chess } from 'chess.js';
+import { Chess, Square } from 'chess.js';
 import { playPieceMoveSound, playSuccessSound, playErrorSound } from '@/utils/sound';
 
 // Dynamically import Chessboard without SSR to avoid hydration mismatches
@@ -40,6 +40,10 @@ export default function ChessboardWrapper({
   const [currentFen, setCurrentFen] = useState<string>(fen);
   const [game, setGame] = useState<Chess | null>(null);
 
+  // Click-to-Move states (ala Chess.com)
+  const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+  const [legalSquares, setLegalSquares] = useState<string[]>([]);
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -47,6 +51,8 @@ export default function ChessboardWrapper({
   // Sync with prop FEN changes or resetKey
   useEffect(() => {
     setCurrentFen(fen);
+    setSelectedSquare(null);
+    setLegalSquares([]);
     try {
       setGame(new Chess(fen));
     } catch {
@@ -78,16 +84,9 @@ export default function ChessboardWrapper({
     };
   }, [mounted]);
 
-  function handlePieceDrop({
-    sourceSquare,
-    targetSquare,
-    piece,
-  }: {
-    piece: { pieceType: string };
-    sourceSquare: string;
-    targetSquare: string | null;
-  }): boolean {
-    if (!isInteractive || !game || !targetSquare) return false;
+  // Unified Move Execution (Used by both Drag & Drop and Click-to-Move)
+  function executeMove(sourceSquare: string, targetSquare: string): boolean {
+    if (!game) return false;
 
     const from = sourceSquare.toLowerCase();
     const to = targetSquare.toLowerCase();
@@ -101,13 +100,15 @@ export default function ChessboardWrapper({
       if (isCorrect) {
         try {
           const move = game.move({
-            from: sourceSquare,
-            to: targetSquare,
+            from: sourceSquare as Square,
+            to: targetSquare as Square,
             promotion: expectedMove.promotion || 'q',
           });
           if (move) {
             const nextFen = game.fen();
             setCurrentFen(nextFen);
+            setSelectedSquare(null);
+            setLegalSquares([]);
             playPieceMoveSound();
             playSuccessSound();
             onSuccess?.();
@@ -126,6 +127,8 @@ export default function ChessboardWrapper({
         // Wrong move attempted in puzzle mode
         playErrorSound();
         onError?.({ from: sourceSquare, to: targetSquare });
+        setSelectedSquare(null);
+        setLegalSquares([]);
         return false;
       }
     }
@@ -133,19 +136,23 @@ export default function ChessboardWrapper({
     // Free interactive play or lesson mode
     try {
       const move = game.move({
-        from: sourceSquare,
-        to: targetSquare,
-        promotion: piece.pieceType?.toLowerCase() === 'p' ? 'q' : undefined,
+        from: sourceSquare as Square,
+        to: targetSquare as Square,
+        promotion: 'q',
       });
 
       if (move === null) {
         playErrorSound();
         onError?.({ from: sourceSquare, to: targetSquare });
+        setSelectedSquare(null);
+        setLegalSquares([]);
         return false;
       }
 
       const nextFen = game.fen();
       setCurrentFen(nextFen);
+      setSelectedSquare(null);
+      setLegalSquares([]);
       playPieceMoveSound();
       onPieceMove?.({
         from: sourceSquare,
@@ -157,18 +164,102 @@ export default function ChessboardWrapper({
     } catch {
       playErrorSound();
       onError?.({ from: sourceSquare, to: targetSquare });
+      setSelectedSquare(null);
+      setLegalSquares([]);
       return false;
     }
   }
 
-  // Generate highlight square styles
+  // 1. Drag & Drop Handler
+  function handlePieceDrop({
+    sourceSquare,
+    targetSquare,
+  }: {
+    piece: { pieceType: string };
+    sourceSquare: string;
+    targetSquare: string | null;
+  }): boolean {
+    if (!isInteractive || !game || !targetSquare) return false;
+    return executeMove(sourceSquare, targetSquare);
+  }
+
+  // 2. Click-to-Move Handler (ala Chess.com)
+  function handleSquareClick({ square }: { piece: unknown; square: string }) {
+    if (!isInteractive || !game) return;
+
+    const sq = square.toLowerCase() as Square;
+    const pieceAtSq = game.get(sq);
+    const isCurrentTurnPiece = pieceAtSq && pieceAtSq.color === game.turn();
+
+    // Case A: No piece currently selected
+    if (!selectedSquare) {
+      if (isCurrentTurnPiece) {
+        setSelectedSquare(sq);
+        const moves = game.moves({ square: sq, verbose: true });
+        setLegalSquares(moves.map((m) => m.to.toLowerCase()));
+        playPieceMoveSound();
+      }
+      return;
+    }
+
+    // Case B: Clicking the SAME square -> Deselect
+    if (selectedSquare === sq) {
+      setSelectedSquare(null);
+      setLegalSquares([]);
+      return;
+    }
+
+    // Case C: Clicking another piece of the SAME color -> Switch selection
+    if (isCurrentTurnPiece) {
+      setSelectedSquare(sq);
+      const moves = game.moves({ square: sq, verbose: true });
+      setLegalSquares(moves.map((m) => m.to.toLowerCase()));
+      playPieceMoveSound();
+      return;
+    }
+
+    // Case D: Clicking destination square -> Attempt Move!
+    executeMove(selectedSquare, sq);
+  }
+
+  // Generate highlight and dot indicators for squares (Chess.com style)
   const customSquareStyles: Record<string, React.CSSProperties> = {};
+
+  // Preset highlights (e.g. from moves or tutorial)
   highlightSquares.forEach((sq) => {
-    customSquareStyles[sq] = {
-      backgroundColor: 'rgba(245, 158, 11, 0.45)',
+    customSquareStyles[sq.toLowerCase()] = {
+      backgroundColor: 'rgba(245, 158, 11, 0.35)',
+      boxShadow: 'inset 0 0 0 2px rgba(245, 158, 11, 0.7)',
+      borderRadius: '4px',
+    };
+  });
+
+  // Selected piece square highlight
+  if (selectedSquare) {
+    customSquareStyles[selectedSquare] = {
+      backgroundColor: 'rgba(245, 158, 11, 0.55)',
       boxShadow: 'inset 0 0 0 3px #f59e0b',
       borderRadius: '4px',
     };
+  }
+
+  // Legal moves target dots & capture rings (Chess.com style)
+  legalSquares.forEach((sq) => {
+    const isOccupied = game?.get(sq as Square);
+    if (isOccupied) {
+      // Capture indicator: outer ring
+      customSquareStyles[sq] = {
+        boxShadow: 'inset 0 0 0 4px rgba(245, 158, 11, 0.85)',
+        borderRadius: '4px',
+        cursor: 'pointer',
+      };
+    } else {
+      // Normal move dot: circular center dot
+      customSquareStyles[sq] = {
+        background: 'radial-gradient(circle, rgba(245, 158, 11, 0.85) 24%, transparent 26%)',
+        cursor: 'pointer',
+      };
+    }
   });
 
   if (!mounted) {
@@ -205,6 +296,7 @@ export default function ChessboardWrapper({
             options={{
               position: currentFen,
               onPieceDrop: handlePieceDrop,
+              onSquareClick: handleSquareClick,
               boardOrientation: orientation,
               allowDragging: isInteractive,
               squareStyles: customSquareStyles,
@@ -223,11 +315,13 @@ export default function ChessboardWrapper({
       <div className="mt-2.5 flex items-center justify-between w-full max-w-[500px] px-2 text-[11px] text-gray-400">
         <div className="flex items-center gap-1.5">
           <span className="inline-block w-2 h-2 rounded-full bg-amber-400/80 animate-pulse" />
-          <span>{isInteractive ? 'Tarik & lepas bidak untuk melangkah' : 'Demonstrasi posisi catur'}</span>
+          <span>{isInteractive ? 'Klik atau tarik bidak untuk melangkah (ala Chess.com)' : 'Demonstrasi posisi catur'}</span>
         </div>
         <button
           onClick={() => {
             setCurrentFen(fen);
+            setSelectedSquare(null);
+            setLegalSquares([]);
             if (game) {
               game.load(fen);
             }
