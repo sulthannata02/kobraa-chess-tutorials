@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { TrendingUp, Crosshair, BookOpen, Star } from 'lucide-react';
 import { getStoredProgress, UserProgress } from '@/utils/storage';
 import { LESSONS } from '@/data/lessons';
+import { OPENING_CATALOG } from '@/data/openingsCatalog';
 import { PUZZLES } from '@/data/puzzles';
 
 export default function ProgressStats() {
@@ -24,7 +25,7 @@ export default function ProgressStats() {
     return () => window.removeEventListener('kobraa-progress-updated', handleUpdate);
   }, []);
 
-  const totalLessons = LESSONS.length;
+  const totalLessons = LESSONS.length + OPENING_CATALOG.length;
   const completedLessonsCount = progress.completedLessons.length;
   const totalPuzzles = PUZZLES.length;
   const solvedPuzzlesCount = progress.solvedPuzzles.length;
