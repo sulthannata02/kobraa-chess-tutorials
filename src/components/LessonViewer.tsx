@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { 
   ChevronLeft, 
   ChevronRight, 
-  RotateCcw, 
   CheckCircle2, 
   Sparkles, 
   BookOpen, 
@@ -15,19 +14,21 @@ import {
   SkipBack,
   SkipForward,
   Target,
-  ArrowRight,
-  Info
+  Info,
+  Trophy
 } from 'lucide-react';
 import ChessboardWrapper from './ChessboardWrapper';
-import { Lesson } from '@/data/lessons';
+import { Lesson, LESSON_CATEGORY_META, getLessonHref } from '@/data/lessons';
 import { markLessonCompleted, getStoredProgress } from '@/utils/storage';
 import { playPieceMoveSound, playSuccessSound } from '@/utils/sound';
 import confetti from 'canvas-confetti';
 
+export type LessonNavRef = Pick<Lesson, 'id' | 'slug' | 'title' | 'category'>;
+
 interface LessonViewerProps {
   lesson: Lesson;
-  prevLesson?: Lesson;
-  nextLesson?: Lesson;
+  prevLesson?: LessonNavRef;
+  nextLesson?: LessonNavRef;
   backHref: string;
   backLabel: string;
 }
@@ -161,9 +162,21 @@ export default function LessonViewer({
 
       {/* Lesson Title Header */}
       <div className="mb-6">
-        <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 mb-1">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-400 mb-1.5">
           <BookOpen className="w-3.5 h-3.5" />
-          <span className="uppercase tracking-widest">{lesson.category}</span>
+          <span className="uppercase tracking-widest">
+            {lesson.categoryGroup || LESSON_CATEGORY_META[lesson.category].label}
+          </span>
+          {lesson.ecoCode && (
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300">
+              ECO {lesson.ecoCode}
+            </span>
+          )}
+          {lesson.bookPage && (
+            <span className="text-[10px] px-2 py-0.5 rounded bg-white/[0.06] text-gray-300">
+              Hal. {lesson.bookPage} Buku Pintar
+            </span>
+          )}
         </div>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-white">
           {lesson.title}
@@ -171,6 +184,21 @@ export default function LessonViewer({
         <p className="text-xs sm:text-sm text-gray-300 mt-2 max-w-2xl leading-relaxed">
           {lesson.subtitle}
         </p>
+
+        {lesson.mainLine && (
+          <div className="mt-3 inline-flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-2 rounded-xl bg-[#0e131e] border border-amber-500/20 text-xs">
+            <span className="text-gray-400">
+              Urutan Baku:{' '}
+              <span className="font-mono font-semibold text-amber-300">{lesson.mainLine}</span>
+            </span>
+            {lesson.mainLineIndo && lesson.mainLineIndo !== lesson.mainLine && (
+              <span className="text-gray-400">
+                Notasi Buku (ID):{' '}
+                <span className="font-mono text-gray-200">{lesson.mainLineIndo}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* INTERACTIVE MOVE TAPE (Timeline Notasi Langkah Demi Langkah) */}
@@ -377,6 +405,26 @@ export default function LessonViewer({
             )}
           </div>
 
+          {/* Grandmaster Reference Game Box (when sourced from Buku Pintar) */}
+          {lesson.gmExample && (
+            <div className="rounded-2xl p-4 bg-gradient-to-br from-[#121826] to-[#0c1018] border border-amber-500/20">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300 uppercase tracking-wider">
+                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Contoh Partai Grandmaster</span>
+                </div>
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                  {lesson.gmExample.eco}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-white">{lesson.gmExample.players}</p>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                {lesson.gmExample.event}
+                {lesson.gmExample.result ? ` • Hasil: ${lesson.gmExample.result}` : ''}
+              </p>
+            </div>
+          )}
+
           {/* Pro Tips Box */}
           {lesson.proTips && lesson.proTips.length > 0 && (
             <div className="rounded-2xl p-5 bg-[#0f1422] border border-amber-500/15">
@@ -399,7 +447,7 @@ export default function LessonViewer({
           <div className="grid grid-cols-2 gap-3 pt-2">
             {prevLesson ? (
               <Link
-                href={`/${prevLesson.category}/${prevLesson.slug}`}
+                href={getLessonHref(prevLesson)}
                 className="p-3 rounded-xl bg-gray-900/80 hover:bg-gray-800 border border-white/[0.06] text-left transition-all"
               >
                 <span className="text-[10px] text-gray-400 block">Sebelumnya</span>
@@ -411,7 +459,7 @@ export default function LessonViewer({
 
             {nextLesson ? (
               <Link
-                href={`/${nextLesson.category}/${nextLesson.slug}`}
+                href={getLessonHref(nextLesson)}
                 className="p-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-right transition-all group"
               >
                 <span className="text-[10px] text-amber-400 block">Selanjutnya</span>
