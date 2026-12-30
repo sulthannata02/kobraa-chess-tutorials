@@ -16,9 +16,13 @@ import ProgressStats from '@/components/ProgressStats';
 import DailyChallenge from '@/components/DailyChallenge';
 import Footer from '@/components/Footer';
 import { LESSONS } from '@/data/lessons';
+import { OPENING_CATALOG } from '@/data/openingsCatalog';
 
 export default function Home() {
-  const openingLessons = LESSONS.filter((l) => l.category === 'openings');
+  // Showcase popular flagship openings across major styles from the catalog
+  const featuredIds = new Set(['o0', 'o1', 'o42', 'o57', 'o64', 'o103']);
+  const featuredOpenings = OPENING_CATALOG.filter((o) => featuredIds.has(o.id));
+  const openingLessons = featuredOpenings.length > 0 ? featuredOpenings : OPENING_CATALOG.slice(0, 6);
   const basicLessons = LESSONS.filter((l) => l.category === 'basics');
 
   return (
@@ -60,7 +64,7 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {openingLessons.slice(0, 3).map((opening) => (
+          {openingLessons.map((opening) => (
             <Link
               key={opening.id}
               href={`/pembukaan/${opening.slug}`}
@@ -69,7 +73,7 @@ export default function Home() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-400/20">
-                    {opening.difficulty}
+                    ECO {opening.ecoCode} • {opening.categoryGroup}
                   </span>
                   <span className="text-[11px] text-gray-400">⏱ {opening.duration}</span>
                 </div>
