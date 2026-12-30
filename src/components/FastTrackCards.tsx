@@ -109,21 +109,21 @@ export default function FastTrackCards() {
             <ul className="mt-4 space-y-2 text-xs text-gray-300">
               <li className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>3 Prinsip Emas Pembukaan (Stop Blunder)</span>
+                <span>29 Kategori &amp; 148 Pembukaan + Variasi Lengkap</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Italian Game, Sicilian Defense, Queen&apos;s Gambit</span>
+                <span>Sicilia, Ruy Lopez, Italia, Queen&apos;s Gambit, India Raja, dll.</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Trik Garpu (Fork), Paku (Pin) & Back-rank Mate</span>
+                <span>500 Indeks Kode ECO + Contoh Partai Grandmaster</span>
               </li>
             </ul>
           </div>
 
           <div className="mt-6 pt-4 border-t border-white/[0.06] flex items-center justify-between">
-            <span className="text-[11px] text-gray-400">Estimasi: ~35 Menit</span>
+            <span className="text-[11px] text-gray-400">Referensi Buku Pintar</span>
             <Link
               href="/pembukaan"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-gray-950 font-bold text-xs sm:text-sm transition-all shadow-lg shadow-amber-500/30 group-hover:translate-x-1"
