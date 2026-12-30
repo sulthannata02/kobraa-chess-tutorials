@@ -73,13 +73,15 @@ export default function DailyChallenge() {
             )}
 
             <ChessboardWrapper
+              key={`daily-${resetKey}`}
               fen={puzzle.fen}
-              isInteractive={true}
+              isInteractive={!solved}
               expectedMove={puzzle.solution}
               onSuccess={handleSuccess}
               onError={handleError}
+              onReset={handleReset}
               resetKey={resetKey}
-              highlightSquares={['e1', 'e8']}
+              highlightSquares={solved ? [puzzle.solution.from, puzzle.solution.to] : []}
             />
           </div>
 
