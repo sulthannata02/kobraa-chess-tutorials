@@ -39,14 +39,14 @@ export const PUZZLES: Puzzle[] = [
     category: 'fork',
     difficulty: 'Menengah',
     playerColor: 'white',
-    // White Knight on e4, Black King on g8, Black Queen on c7
-    fen: '6k1/2q2ppp/8/8/4N3/8/5PPP/6K1 w - - 0 1',
+    // White Knight on e4, Black King on g8, Black Queen on d7 (no g7 pawn guarding f6)
+    fen: '6k1/3q1p1p/8/8/4N3/8/5PPP/6K1 w - - 0 1',
     solution: {
       from: 'e4',
       to: 'f6',
     },
-    hint: 'Lompatkan kudamu untuk men-skak raja sekaligus mengincar ratu musuh!',
-    explanation: 'Langkah brilian Nf6+! Kuda menyerang Raja di g8 dan Ratu di c7. Hitam wajib melarikan raja atau makan dengan pion (yang akan membuka pertahanan rajanya).',
+    hint: 'Lompatkan kudamu dari e4 ke petak yang men-skak Raja sekaligus mengincar Ratu di d7!',
+    explanation: 'Langkah brilian 1. Nf6+! Kuda melompat ke f6, men-skak Raja Hitam di g8 sekaligus menyerang Ratu di d7. Hitam wajib melarikan Raja, dan langkah berikutnya Putih memakan Ratu gratis!',
     rewardXp: 35,
   },
   {
@@ -61,8 +61,8 @@ export const PUZZLES: Puzzle[] = [
       from: 'f3',
       to: 'f7',
     },
-    hint: 'Targetkan titik terlemah Hitam di f7 yang dijaga oleh Gajahmu!',
-    explanation: 'Qxf7# Skakmat! Ratu memakan f7 dengan perlindungan dari Gajah c4. Raja hitam tidak bisa kabur dan tidak bisa memakan Ratu karena dilindungi Gajah.',
+    hint: 'Targetkan titik terlemah Hitam di f7 yang dijaga oleh Gajahmu di c4!',
+    explanation: '1. Qxf7# Skakmat! Ratu memakan pion f7 dengan perlindungan Gajah c4. Raja Hitam tidak bisa kabur dan tidak bisa memakan Ratu karena dijaga Gajah.',
     rewardXp: 25,
   },
   {
@@ -71,14 +71,14 @@ export const PUZZLES: Puzzle[] = [
     category: 'pin',
     difficulty: 'Menengah',
     playerColor: 'white',
-    // White Bishop on c4, Black Queen on d5, Black King on e8
-    fen: '4k3/4r3/8/3q4/2B5/8/8/4K3 w - - 0 1',
+    // White Bishop on f1, Pawn on b3, Black Queen on d5, Black King on g8
+    fen: '6k1/6pp/8/3q4/8/1P6/5PPP/5BK1 w - - 0 1',
     solution: {
-      from: 'c4',
-      to: 'd5',
+      from: 'f1',
+      to: 'c4',
     },
-    hint: 'Ratu Hitam sedang terdiam kaku karena di belakangnya ada Raja.',
-    explanation: 'Bxd5! Gajah putih memakan Ratu hitam gratis. Ratu hitam tidak bisa bergerak sembarangan karena terjepit di antara Gajah dan Raja.',
+    hint: 'Gerakkan Gajah terangmu di f1 untuk mengunci Ratu Hitam (d5) lurus ke Rajanya (g8) — pion b3 siap menjaganya!',
+    explanation: '1. Bc4! Pin Absolut! Ratu Hitam di d5 kini terpaku lurus di depan Raja Hitam di g8. Ratu tidak bisa lari dari diagonal c4–g8, dan jika memakan Gajah (1... Qxc4), Putih membalas 2. bxc4 dan unggul telak!',
     rewardXp: 30,
   },
   {
@@ -87,14 +87,63 @@ export const PUZZLES: Puzzle[] = [
     category: 'skewer',
     difficulty: 'Taktik Master',
     playerColor: 'white',
-    // White Rook on a1, Black King on a7, Black Rook on a8
-    fen: 'r7/k7/8/8/8/8/8/R5K1 w - - 0 1',
+    // White Rook on a1, White King on h1, Black King on c5, Black Rook on g5
+    fen: '8/8/8/2k3r1/8/8/8/R6K w - - 0 1',
     solution: {
       from: 'a1',
-      to: 'a8',
+      to: 'a5',
     },
-    hint: 'Makan benteng musuh secara langsung!',
-    explanation: 'Rxa8! Putih langsung memenangkan benteng hitam di a8. Pertandingan berakhir mudah untuk Putih!',
+    hint: 'Skak Raja Hitam dari samping di baris ke-5 agar Raja terpaksa menyingkir dan Benteng g5 di belakangnya jatuh!',
+    explanation: '1. Ra5+! Skewer sempurna! Benteng Putih men-skak Raja Hitam di c5 pada baris ke-5. Raja Hitam wajib minggir, sehingga Benteng Hitam di g5 langsung menjadi santapan gratis!',
     rewardXp: 40,
-  }
+  },
+  {
+    id: 'p6',
+    title: 'Skakmat Tercekik (Smothered Mate)',
+    category: 'mate-in-1',
+    difficulty: 'Taktik Master',
+    playerColor: 'white',
+    // White Knight on g5, Black King on h8 boxed in by Rg8, pg7, ph7
+    fen: '6rk/6pp/8/6N1/8/8/5PPP/6K1 w - - 0 1',
+    solution: {
+      from: 'g5',
+      to: 'f7',
+    },
+    hint: 'Raja Hitam di pojok h8 terkurung oleh Benteng dan pionnya sendiri. Cari petak skakmat dengan Kuda!',
+    explanation: '1. Nf7# Skakmat Tercekik! Kuda Putih melompat ke f7 men-skak Raja di h8. Raja tidak bisa bergerak karena terhalang oleh Benteng g8 serta pion g7 dan h7 miliknya sendiri!',
+    rewardXp: 45,
+  },
+  {
+    id: 'p7',
+    title: 'Promosi Pion Mematikan',
+    category: 'mate-in-1',
+    difficulty: 'Menengah',
+    playerColor: 'white',
+    // White pawn on c7, White King on e6, Black King on e8
+    fen: '4k3/2P5/4K3/8/8/8/8/8 w - - 0 1',
+    solution: {
+      from: 'c7',
+      to: 'c8',
+      promotion: 'q',
+    },
+    hint: 'Majukan pionmu di c7 sampai baris ujung agar langsung promosi menjadi Ratu sekaligus skakmat!',
+    explanation: '1. c8=Q# Skakmat! Pion Putih promosi menjadi Menteri (Ratu) di c8 sambil memblokir semua petak kabur Raja Hitam yang sudah dijaga oleh Raja Putih di e6.',
+    rewardXp: 30,
+  },
+  {
+    id: 'p8',
+    title: 'Garpu Pion Sederhana (Pawn Fork)',
+    category: 'fork',
+    difficulty: 'Mudah',
+    playerColor: 'white',
+    // White pawn on d3 protected by c3, Black Knight on c5 and Bishop on e5
+    fen: '4k3/8/8/2n1b3/8/2PP4/5PPP/5K2 w - - 0 1',
+    solution: {
+      from: 'd3',
+      to: 'd4',
+    },
+    hint: 'Majukan pion d3 satu langkah untuk menyerang Kuda dan Gajah lawan secara bersamaan!',
+    explanation: '1. d4! Pion Putih di d4 menyerang Kuda (c5) dan Gajah (e5) sekaligus sambil dilindungi pion c3. Hitam hanya bisa menyelamatkan satu perwira, Putih menang materi!',
+    rewardXp: 25,
+  },
 ];
