@@ -1,32 +1,32 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Puzzle as PuzzleIcon, 
-  Award, 
-  HelpCircle, 
-  CheckCircle2, 
-  RotateCcw, 
-  Sparkles, 
+import {
+  Puzzle as PuzzleIcon,
+  Award,
+  HelpCircle,
+  CheckCircle2,
+  RotateCcw,
+  Sparkles,
   ArrowRight,
-  Flame,
   ChevronLeft,
   ChevronRight,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 import ChessboardWrapper from '@/components/ChessboardWrapper';
-import { PUZZLES, Puzzle } from '@/data/puzzles';
+import { PUZZLES } from '@/data/puzzles';
 import { getStoredProgress, markPuzzleSolved, UserProgress } from '@/utils/storage';
 import confetti from 'canvas-confetti';
+
+type DifficultyFilter = 'all' | 'Mudah' | 'Menengah' | 'Taktik Master';
 
 export default function PuzzleArenaPage() {
   const [selectedPuzzleId, setSelectedPuzzleId] = useState<string>(PUZZLES[0].id);
   const [solvedMap, setSolvedMap] = useState<Record<string, boolean>>({});
   const [showHint, setShowHint] = useState<boolean>(false);
-  const [activeFilter, setActiveFilter] = useState<'all' | 'Mudah' | 'Menengah' | 'Taktik Master'>('all');
+  const [activeFilter, setActiveFilter] = useState<DifficultyFilter>('all');
   const [resetKey, setResetKey] = useState<number>(0);
-  
-  // Real-time UI feedback states (Mencegah UI diam / tidak bereaksi)
+
   const [statusMessage, setStatusMessage] = useState<{
     type: 'idle' | 'success' | 'error';
     title: string;
@@ -34,7 +34,7 @@ export default function PuzzleArenaPage() {
   }>({
     type: 'idle',
     title: 'Giliran Kamu Melangkah',
-    description: 'Tarik bidak di papan untuk menemukan langkah taktik terbaik.',
+    description: 'Klik atau tarik bidak di papan untuk menemukan langkah taktik terbaik.',
   });
 
   const [userProgress, setUserProgress] = useState<UserProgress>({
@@ -44,15 +44,7 @@ export default function PuzzleArenaPage() {
   });
 
   useEffect(() => {
-    const progress = getStoredProgress();
-    setUserProgress(progress);
-    const map: Record<string, boolean> = {};
-    progress.solvedPuzzles.forEach((id) => {
-      map[id] = true;
-    });
-    setSolvedMap(map);
-
-    const handleUpdate = () => {
+    const syncProgress = () => {
       const p = getStoredProgress();
       setUserProgress(p);
       const m: Record<string, boolean> = {};
@@ -62,8 +54,9 @@ export default function PuzzleArenaPage() {
       setSolvedMap(m);
     };
 
-    window.addEventListener('kobraa-progress-updated', handleUpdate);
-    return () => window.removeEventListener('kobraa-progress-updated', handleUpdate);
+    syncProgress();
+    window.addEventListener('kobraa-progress-updated', syncProgress);
+    return () => window.removeEventListener('kobraa-progress-updated', syncProgress);
   }, []);
 
   const filteredPuzzles = PUZZLES.filter((p) => {
@@ -71,42 +64,46 @@ export default function PuzzleArenaPage() {
     return p.difficulty === activeFilter;
   });
 
-  const activePuzzle = PUZZLES.find((p) => p.id === selectedPuzzleId) || PUZZLES[0];
-  const isSolved = Boolean(solvedMap[activePuzzle.id]);
+  const activePuzzle =
+    filteredPuzzles.find((p) => p.id === selectedPuzzleId) ||
+    filteredPuzzles[0] ||
+    PUZZLES[0];
+  const isPreviouslySolved = Boolean(solvedMap[activePuzzle.id]);
+  const isSolvedNow = statusMessage.type === 'success';
 
   const currentIndex = filteredPuzzles.findIndex((p) => p.id === activePuzzle.id);
   const prevPuzzle = currentIndex > 0 ? filteredPuzzles[currentIndex - 1] : null;
-  const nextPuzzle = currentIndex < filteredPuzzles.length - 1 ? filteredPuzzles[currentIndex + 1] : null;
+  const nextPuzzle =
+    currentIndex >= 0 && currentIndex < filteredPuzzles.length - 1
+      ? filteredPuzzles[currentIndex + 1]
+      : null;
 
-  // Reset status when switching puzzle
   function switchPuzzle(puzzleId: string) {
     setSelectedPuzzleId(puzzleId);
     setShowHint(false);
     setResetKey((prev) => prev + 1);
-    
-    if (solvedMap[puzzleId]) {
-      setStatusMessage({
-        type: 'success',
-        title: 'Puzzle Ini Sudah Pernah Kamu Pecahkan!',
-        description: 'Bagus sekali! Kamu bisa memecahkannya lagi atau lanjut ke puzzle berikutnya.',
-      });
-    } else {
-      setStatusMessage({
-        type: 'idle',
-        title: 'Giliran Kamu Melangkah',
-        description: 'Tarik bidak di papan untuk menemukan langkah taktik terbaik.',
-      });
+    setStatusMessage({
+      type: 'idle',
+      title: 'Giliran Kamu Melangkah',
+      description: 'Klik atau tarik bidak di papan untuk menemukan langkah taktik terbaik.',
+    });
+  }
+
+  function handleFilterChange(filter: DifficultyFilter) {
+    setActiveFilter(filter);
+    const nextList = PUZZLES.filter((p) => (filter === 'all' ? true : p.difficulty === filter));
+    if (nextList.length > 0 && !nextList.some((p) => p.id === selectedPuzzleId)) {
+      switchPuzzle(nextList[0].id);
     }
   }
 
   function handleSuccess() {
     setSolvedMap((prev) => ({ ...prev, [activePuzzle.id]: true }));
     markPuzzleSolved(activePuzzle.id, activePuzzle.rewardXp);
-    
-    // Update live UI state instantly!
+
     setStatusMessage({
       type: 'success',
-      title: 'Luar Biasa! Jawaban Tepat (+25 XP)',
+      title: `Luar Biasa! Jawaban Tepat (+${activePuzzle.rewardXp} XP)`,
       description: activePuzzle.explanation,
     });
 
@@ -123,11 +120,11 @@ export default function PuzzleArenaPage() {
   }
 
   function handleError(attemptedMove: { from: string; to: string }) {
-    // Show clear error feedback in the UI instantly!
     setStatusMessage({
       type: 'error',
       title: `Langkah Kurang Tepat (${attemptedMove.from.toUpperCase()} ke ${attemptedMove.to.toUpperCase()})`,
-      description: 'Langkah ini belum menciptakan skakmat atau garpu kemenangan. Bidak dikembalikan ke posisi awal. Coba cari petak lain atau buka petunjuk!',
+      description:
+        'Langkah ini belum menciptakan skakmat atau keunggulan taktis terbaik. Coba cari petak lain atau buka petunjuk!',
     });
   }
 
@@ -153,32 +150,34 @@ export default function PuzzleArenaPage() {
             Pecahkan Teka-teki &amp; Raih XP
           </h1>
           <p className="text-sm sm:text-base text-gray-300 mt-2 leading-relaxed">
-            Pemain hebat tidak hanya hafal teori, tapi tajam dalam mengeksekusi langkah terbaik. Tarik dan lepas bidak di papan untuk memecahkan puzzle berikut!
+            Pemain hebat tidak hanya hafal teori, tapi tajam dalam mengeksekusi langkah terbaik. Klik atau tarik bidak di papan untuk memecahkan puzzle berikut!
           </p>
         </div>
       </div>
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/10 pb-4">
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {(['all', 'Mudah', 'Menengah', 'Taktik Master'] as const).map((filter) => (
             <button
               key={filter}
-              onClick={() => setActiveFilter(filter)}
+              onClick={() => handleFilterChange(filter)}
               className={`px-3 sm:px-4 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 activeFilter === filter
                   ? 'bg-amber-500 text-gray-950 shadow-md shadow-amber-500/20'
                   : 'bg-white/[0.04] text-gray-400 hover:text-white hover:bg-white/[0.08]'
               }`}
             >
-              {filter === 'all' ? 'Semua Teka-Teki' : filter}
+              {filter === 'all' ? `Semua Teka-Teki (${PUZZLES.length})` : filter}
             </button>
           ))}
         </div>
 
         <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
           <Award className="w-4 h-4 text-amber-400" />
-          <span>{userProgress.solvedPuzzles.length} dari {PUZZLES.length} Dipecahkan</span>
+          <span>
+            {userProgress.solvedPuzzles.length} dari {PUZZLES.length} Dipecahkan
+          </span>
         </div>
       </div>
 
@@ -188,17 +187,25 @@ export default function PuzzleArenaPage() {
         <div className="lg:col-span-7 flex flex-col items-center">
           <div className="w-full bg-gradient-to-b from-[#131926] to-[#0c1018] rounded-3xl p-3 sm:p-5 border border-amber-500/25 shadow-2xl">
             {/* Live Feedback Toast Banner Directly on Top of Board */}
-            <div className={`mb-3 p-3 rounded-xl border transition-all text-xs flex items-center justify-between gap-2 ${
-              statusMessage.type === 'success'
-                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200'
-                : statusMessage.type === 'error'
-                ? 'bg-rose-500/20 border-rose-500/40 text-rose-200 animate-pulse'
-                : 'bg-white/[0.04] border-white/[0.08] text-gray-300'
-            }`}>
+            <div
+              className={`mb-3 p-3 rounded-xl border transition-all text-xs flex items-center justify-between gap-2 ${
+                statusMessage.type === 'success'
+                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200'
+                  : statusMessage.type === 'error'
+                  ? 'bg-rose-500/20 border-rose-500/40 text-rose-200'
+                  : 'bg-white/[0.04] border-white/[0.08] text-gray-300'
+              }`}
+            >
               <div className="flex items-center gap-2">
-                {statusMessage.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-                {statusMessage.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />}
-                {statusMessage.type === 'idle' && <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />}
+                {statusMessage.type === 'success' && (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                )}
+                {statusMessage.type === 'error' && (
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                )}
+                {statusMessage.type === 'idle' && (
+                  <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                )}
                 <div>
                   <span className="font-bold block">{statusMessage.title}</span>
                   <span className="text-[11px] opacity-90">{statusMessage.description}</span>
@@ -208,7 +215,7 @@ export default function PuzzleArenaPage() {
               {statusMessage.type === 'error' && (
                 <button
                   onClick={handleReset}
-                  className="px-2 py-1 rounded bg-rose-500/30 text-[11px] text-white hover:bg-rose-500/50 shrink-0 font-medium cursor-pointer"
+                  className="px-2.5 py-1 rounded bg-rose-500/30 text-[11px] text-white hover:bg-rose-500/50 shrink-0 font-medium cursor-pointer"
                 >
                   Reset
                 </button>
@@ -216,11 +223,14 @@ export default function PuzzleArenaPage() {
             </div>
 
             <ChessboardWrapper
+              key={`${activePuzzle.id}-${resetKey}`}
               fen={activePuzzle.fen}
-              isInteractive={true}
+              orientation={activePuzzle.playerColor}
+              isInteractive={!isSolvedNow}
               expectedMove={activePuzzle.solution}
               onSuccess={handleSuccess}
               onError={handleError}
+              onReset={handleReset}
               resetKey={resetKey}
             />
 
@@ -229,9 +239,7 @@ export default function PuzzleArenaPage() {
               <button
                 disabled={!prevPuzzle}
                 onClick={() => {
-                  if (prevPuzzle) {
-                    switchPuzzle(prevPuzzle.id);
-                  }
+                  if (prevPuzzle) switchPuzzle(prevPuzzle.id);
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-800 text-xs font-medium text-white hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
@@ -246,9 +254,7 @@ export default function PuzzleArenaPage() {
               <button
                 disabled={!nextPuzzle}
                 onClick={() => {
-                  if (nextPuzzle) {
-                    switchPuzzle(nextPuzzle.id);
-                  }
+                  if (nextPuzzle) switchPuzzle(nextPuzzle.id);
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-gray-950 font-bold text-xs hover:bg-amber-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
@@ -263,9 +269,17 @@ export default function PuzzleArenaPage() {
         <div className="lg:col-span-5 flex flex-col gap-4">
           <div className="rounded-2xl p-6 bg-gradient-to-br from-[#141b2a] to-[#0d121c] border border-amber-500/25 shadow-xl">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-amber-300 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
-                {activePuzzle.difficulty}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] uppercase tracking-wider font-bold text-amber-300 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
+                  {activePuzzle.difficulty}
+                </span>
+                {isPreviouslySolved && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>Selesai</span>
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-1 text-xs font-bold text-amber-400">
                 <Award className="w-3.5 h-3.5" />
                 <span>+{activePuzzle.rewardXp} XP</span>
@@ -277,27 +291,43 @@ export default function PuzzleArenaPage() {
             </h3>
 
             <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-              Giliran <span className="text-white font-semibold capitalize">{activePuzzle.playerColor === 'white' ? 'Putih' : 'Hitam'}</span> melangkah. Tarik bidak di papan untuk menyerang!
+              Giliran{' '}
+              <span className="text-white font-semibold capitalize">
+                {activePuzzle.playerColor === 'white' ? 'Putih' : 'Hitam'}
+              </span>{' '}
+              melangkah. Klik atau tarik bidak di papan untuk menyerang!
             </p>
 
             {/* Solved Status or Hint Accordion */}
-            {statusMessage.type === 'success' ? (
-              <div className="mt-5 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs sm:text-sm animate-in fade-in">
+            {isSolvedNow ? (
+              <div className="mt-5 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs sm:text-sm">
                 <div className="flex items-center gap-2 font-bold text-white mb-1">
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
                   <span>Hebat! Langkah Kemenangan Ditemukan!</span>
                 </div>
-                <p className="text-emerald-200/90 leading-relaxed mt-1">{activePuzzle.explanation}</p>
+                <p className="text-emerald-200/90 leading-relaxed mt-1">
+                  {activePuzzle.explanation}
+                </p>
 
-                {nextPuzzle && (
+                <div className="mt-4 flex flex-wrap gap-2">
                   <button
-                    onClick={() => switchPuzzle(nextPuzzle.id)}
-                    className="mt-4 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-gray-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 hover:from-amber-300 flex items-center justify-center gap-2 cursor-pointer"
+                    onClick={handleReset}
+                    className="py-2.5 px-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>Lanjut ke Puzzle Berikutnya</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Coba Ulang</span>
                   </button>
-                )}
+
+                  {nextPuzzle && (
+                    <button
+                      onClick={() => switchPuzzle(nextPuzzle.id)}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-gray-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 hover:from-amber-300 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Lanjut ke Puzzle Berikutnya</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="mt-5 pt-4 border-t border-white/[0.06] space-y-3">
@@ -320,7 +350,7 @@ export default function PuzzleArenaPage() {
                 </div>
 
                 {showHint && (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 leading-relaxed animate-in fade-in">
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 leading-relaxed">
                     💡 <strong>Petunjuk:</strong> {activePuzzle.hint}
                   </div>
                 )}
@@ -331,9 +361,9 @@ export default function PuzzleArenaPage() {
           {/* Quick Puzzle Switcher List */}
           <div className="rounded-2xl p-4 bg-[#0f1422] border border-amber-500/15">
             <h4 className="text-xs uppercase tracking-wider font-bold text-gray-400 mb-3 px-1">
-              Daftar Teka-teki
+              Daftar Teka-teki ({filteredPuzzles.length})
             </h4>
-            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
               {filteredPuzzles.map((p, idx) => {
                 const isSelected = p.id === activePuzzle.id;
                 const done = Boolean(solvedMap[p.id]);
