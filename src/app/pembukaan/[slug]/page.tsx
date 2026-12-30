@@ -1,10 +1,10 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
 import LessonViewer from '@/components/LessonViewer';
-import { LESSONS } from '@/data/lessons';
+import { OPENING_LESSONS } from '@/data/openings';
 
 export function generateStaticParams() {
-  return LESSONS.filter((l) => l.category === 'openings').map((lesson) => ({
+  return OPENING_LESSONS.map((lesson) => ({
     slug: lesson.slug,
   }));
 }
@@ -15,16 +15,23 @@ interface PageProps {
 
 export default async function PembukaanLessonPage({ params }: PageProps) {
   const { slug } = await params;
-  const openingLessons = LESSONS.filter((l) => l.category === 'openings');
-  const currentIndex = openingLessons.findIndex((l) => l.slug === slug);
+  const currentIndex = OPENING_LESSONS.findIndex((l) => l.slug === slug);
 
   if (currentIndex === -1) {
     notFound();
   }
 
-  const lesson = openingLessons[currentIndex];
-  const prevLesson = currentIndex > 0 ? openingLessons[currentIndex - 1] : undefined;
-  const nextLesson = currentIndex < openingLessons.length - 1 ? openingLessons[currentIndex + 1] : undefined;
+  const lesson = OPENING_LESSONS[currentIndex];
+  const prevRaw = currentIndex > 0 ? OPENING_LESSONS[currentIndex - 1] : undefined;
+  const nextRaw =
+    currentIndex < OPENING_LESSONS.length - 1 ? OPENING_LESSONS[currentIndex + 1] : undefined;
+
+  const prevLesson = prevRaw
+    ? { id: prevRaw.id, slug: prevRaw.slug, title: prevRaw.title, category: prevRaw.category }
+    : undefined;
+  const nextLesson = nextRaw
+    ? { id: nextRaw.id, slug: nextRaw.slug, title: nextRaw.title, category: nextRaw.category }
+    : undefined;
 
   return (
     <LessonViewer
@@ -32,7 +39,7 @@ export default async function PembukaanLessonPage({ params }: PageProps) {
       prevLesson={prevLesson}
       nextLesson={nextLesson}
       backHref="/pembukaan"
-      backLabel="Daftar Pembukaan"
+      backLabel="Katalog Pembukaan"
     />
   );
 }
