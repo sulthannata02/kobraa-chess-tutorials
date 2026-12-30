@@ -20,6 +20,7 @@ interface ChessboardWrapperProps {
   onSuccess?: () => void;
   onError?: (attemptedMove: { from: string; to: string }) => void;
   onPieceMove?: (moveInfo: { from: string; to: string; fen: string; san: string }) => void;
+  onReset?: () => void;
   resetKey?: number | string;
 }
 
@@ -32,6 +33,7 @@ export default function ChessboardWrapper({
   onSuccess,
   onError,
   onPieceMove,
+  onReset,
   resetKey,
 }: ChessboardWrapperProps) {
   const [mounted, setMounted] = useState(false);
@@ -91,6 +93,9 @@ export default function ChessboardWrapper({
     const from = sourceSquare.toLowerCase();
     const to = targetSquare.toLowerCase();
 
+    // Ignore dropping back onto the same square
+    if (from === to) return false;
+
     // Check if expected move is required (e.g. in puzzle mode)
     if (expectedMove) {
       const isCorrect =
@@ -124,7 +129,7 @@ export default function ChessboardWrapper({
           // fallback
         }
       } else {
-        // Wrong move attempted in puzzle mode
+        // First check if the attempted move is even a legal move, or still notify puzzle feedback cleanly
         playErrorSound();
         onError?.({ from: sourceSquare, to: targetSquare });
         setSelectedSquare(null);
@@ -180,6 +185,7 @@ export default function ChessboardWrapper({
     targetSquare: string | null;
   }): boolean {
     if (!isInteractive || !game || !targetSquare) return false;
+    if (sourceSquare.toLowerCase() === targetSquare.toLowerCase()) return false;
     return executeMove(sourceSquare, targetSquare);
   }
 
@@ -299,6 +305,7 @@ export default function ChessboardWrapper({
               onSquareClick: handleSquareClick,
               boardOrientation: orientation,
               allowDragging: isInteractive,
+              dragActivationDistance: 8,
               squareStyles: customSquareStyles,
               darkSquareStyle: { backgroundColor: '#283347' },
               lightSquareStyle: { backgroundColor: '#d5cbb8' },
@@ -315,7 +322,7 @@ export default function ChessboardWrapper({
       <div className="mt-2.5 flex items-center justify-between w-full max-w-[500px] px-2 text-[11px] text-gray-400">
         <div className="flex items-center gap-1.5">
           <span className="inline-block w-2 h-2 rounded-full bg-amber-400/80 animate-pulse" />
-          <span>{isInteractive ? 'Klik atau tarik bidak untuk melangkah (ala Chess.com)' : 'Demonstrasi posisi catur'}</span>
+          <span>{isInteractive ? 'Klik atau tarik bidak untuk melangkah (ala Chess.com)' : 'Posisi selesai — klik Reset untuk ulang'}</span>
         </div>
         <button
           onClick={() => {
@@ -325,6 +332,7 @@ export default function ChessboardWrapper({
             if (game) {
               game.load(fen);
             }
+            onReset?.();
           }}
           className="text-amber-400 hover:text-amber-300 transition-colors font-medium cursor-pointer"
         >
